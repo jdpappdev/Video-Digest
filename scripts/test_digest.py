@@ -1,0 +1,65 @@
+"""Focused regressions; integration inputs stay in work/."""
+import json
+from pathlib import Path
+import subprocess
+import sys
+import unittest
+from fetch_transcript import _parse_transcript_xml, fetch_metadata_from_page
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class RegressionTests(unittest.TestCase):
+    def test_nested_and_legacy_captions(self):
+        for xml in ('<timedtext><body><p t="1000" d="2000"><s>café </s><s>世界</s></p></body></timedtext>',
+                    '<transcript><text start="1" dur="2">café <b>世界</b></text></transcript>'):
+            self.assertEqual(_parse_transcript_xml(xml), [dict(start=1.0, duration=2.0, text='café 世界')])
+
+    def test_date(self):
+        self.assertEqual(fetch_metadata_from_page('"uploadDate":"2026-01-02T12:00:00Z"')['upload_date'], '20260102')
+        self.assertIsNone(fetch_metadata_from_page('"uploadDate":"unknown"')['upload_date'])
+
+    def test_unicode_cache_and_corruption(self):
+        source = ROOT / 'work/test-source.mp4'
+        source.parent.mkdir(exist_ok=True)
+        source.write_bytes(b'identity only; transcript mode never decodes video')
+        captions = ROOT / 'work/test-captions.json'
+        captions.write_text(json.dumps(dict(segments=[dict(start=1, duration=2, text='café 世界')]), ensure_ascii=False), encoding='utf-8')
+        cmd = [sys.executable, str(ROOT / 'scripts/digest.py'), str(source), '--captions', str(captions)]
+        first = subprocess.run(cmd + ['--refresh'], capture_output=True, text=True, check=True)
+        entry = Path(first.stdout.strip())
+        self.assertIn('café 世界', (entry.parent / 'transcript.txt').read_text(encoding='utf-8'))
+        second = subprocess.run(cmd, capture_output=True, text=True, check=True)
+        self.assertIn('Cache hit:', second.stdout)
+        (entry.parent / 'transcript.txt').write_text('corrupted', encoding='utf-8')
+        third = subprocess.run(cmd, capture_output=True, text=True, check=True)
+        self.assertNotIn('Cache hit:', third.stdout)
+        self.assertNotEqual(first.stdout, third.stdout)
+
+    def test_invalid_source(self):
+        r = subprocess.run([sys.executable, str(ROOT / 'scripts/digest.py'), 'missing.mp4'], capture_output=True)
+        self.assertEqual(r.returncode, 2)
+
+    def test_generated_caption_provenance(self):
+        source = ROOT / 'work/test-source.mp4'
+        captions = ROOT / 'work/test-generated-captions.json'
+        source.parent.mkdir(exist_ok=True)
+        source.write_bytes(b'identity only; generated provenance fixture')
+        captions.write_text(json.dumps({
+            'transcript_source': 'transformers.js-whisper-browser',
+            'transcription': {'model': 'Xenova/whisper-tiny.en', 'generated': True},
+            'segments': [{'start': 0.1, 'duration': 0.7, 'text': 'generated words'}],
+        }), encoding='utf-8')
+        result = subprocess.run([
+            sys.executable, str(ROOT / 'scripts/digest.py'), str(source),
+            '--captions', str(captions), '--refresh',
+        ], capture_output=True, text=True, check=True)
+        manifest = json.loads((Path(result.stdout.strip()).parent / 'manifest.json').read_text(encoding='utf-8'))
+        evidence = (Path(result.stdout.strip()).parent / 'EVIDENCE.md').read_text(encoding='utf-8')
+        self.assertEqual(manifest['transcript_source'], 'transformers.js-whisper-browser')
+        self.assertTrue(manifest['transcription']['generated'])
+        self.assertIn('Speech recognition generated this transcript', evidence)
+
+
+if __name__ == '__main__':
+    unittest.main()

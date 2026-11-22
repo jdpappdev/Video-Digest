@@ -1,0 +1,4 @@
+# Optional local speech transcription runtime. Keep it out of requirements.txt.
+# Install this only in a separate Python 3.13 environment.
+openai-whisper==20250625
+imageio-ffmpeg==0.8.1

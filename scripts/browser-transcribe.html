@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Video Digest — Local Whisper</title>
+  <style>
+    :root { color-scheme: dark; font: 16px/1.5 system-ui, sans-serif; background: #10141b; color: #e8edf4; }
+    body { max-width: 760px; margin: 7vh auto; padding: 0 22px; }
+    main { padding: 28px; background: #1a202a; border: 1px solid #303a49; border-radius: 14px; }
+    h1 { margin-top: 0; font-size: 1.55rem; }
+    p, label { color: #bac5d4; }
+    .notice { padding: 12px 14px; background: #202c35; border-left: 3px solid #70c8a2; border-radius: 5px; }
+    .controls { display: grid; gap: 16px; margin: 24px 0; }
+    input, select, button { font: inherit; padding: 10px; border-radius: 7px; }
+    input, select { background: #111720; color: #e8edf4; border: 1px solid #465266; }
+    button { color: #10141b; background: #85d5b1; border: 0; font-weight: 700; cursor: pointer; }
+    button:disabled { opacity: .5; cursor: wait; }
+    #status { min-height: 2em; white-space: pre-wrap; color: #e8edf4; }
+    small { color: #9ba9bb; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Local Whisper transcription</h1>
+  <p class="notice">The selected WAV audio is processed in this browser. It is not uploaded. The transcription library and selected model are downloaded from their public hosts; the first run needs internet access. Only the timestamped transcript is saved to this computer.</p>
+  <div class="controls">
+    <label>Extracted audio (select the WAV created by Video Digest)
+      <input id="audio" type="file" accept=".wav,audio/wav">
+    </label>
+    <label>Whisper model
+      <select id="model">
+        <option value="Xenova/whisper-tiny.en">Tiny English — fastest, lower accuracy</option>
+        <option value="Xenova/whisper-base.en">Base English — slower, often more accurate</option>
+        <option value="Xenova/whisper-tiny">Tiny multilingual</option>
+        <option value="Xenova/whisper-base">Base multilingual</option>
+      </select>
+    </label>
+    <button id="run">Transcribe and save timestamped JSON</button>
+  </div>
+  <div id="status" role="status" aria-live="polite">Ready. Choose the audio, then start transcription.</div>
+  <small>Keep this tab open until the transcript is saved to the project work folder. Speech recognition may omit or mishear words; review important quotes against the source.</small>
+</main>
+<script type="module">
+const status = document.querySelector('#status');
+const run = document.querySelector('#run');
+
+function readPcm16Wav(buffer) {
+  const view = new DataView(buffer);
+  const fourcc = (offset) => String.fromCharCode(view.getUint8(offset), view.getUint8(offset + 1), view.getUint8(offset + 2), view.getUint8(offset + 3));
+  if (fourcc(0) !== 'RIFF' || fourcc(8) !== 'WAVE') throw new Error('Input is not a WAV file.');
+  let offset = 12, sampleRate = 0, channels = 0, format = 0, bits = 0, dataOffset = -1, dataLength = 0;
+  while (offset + 8 <= view.byteLength) {
+    const name = fourcc(offset), length = view.getUint32(offset + 4, true), body = offset + 8;
+    if (body + length > view.byteLength) throw new Error('WAV file is incomplete.');
+    if (name === 'fmt ') { format = view.getUint16(body, true); channels = view.getUint16(body + 2, true); sampleRate = view.getUint32(body + 4, true); bits = view.getUint16(body + 14, true); }
+    if (name === 'data') { dataOffset = body; dataLength = length; break; }
+    offset = body + length + (length % 2);
+  }
+  if (format !== 1 || bits !== 16 || channels !== 1 || sampleRate !== 16000 || dataOffset < 0) {
+    throw new Error('Expected mono, 16 kHz, 16-bit PCM WAV. Use the extraction script supplied by Video Digest.');
+  }
+  const audio = new Float32Array(Math.floor(dataLength / 2));
+  for (let i = 0; i < audio.length; i++) audio[i] = view.getInt16(dataOffset + i * 2, true) / 32768;
+  return audio;
+}
+
+run.addEventListener('click', async () => {
+  const file = document.querySelector('#audio').files[0];
+  if (!file) { status.textContent = 'Choose an extracted WAV file first.'; return; }
+  run.disabled = true;
+  try {
+    status.textContent = 'Loading browser transcription library…';
+    const { pipeline, env } = await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1');
+    env.allowLocalModels = false;
+    env.useBrowserCache = true;
+    const modelName = document.querySelector('#model').value;
+    status.textContent = `Loading ${modelName}. First use downloads model files; audio remains local…`;
+    const transcriber = await pipeline('automatic-speech-recognition', modelName, { dtype: 'q8' });
+    status.textContent = 'Reading audio locally…';
+    const audio = readPcm16Wav(await file.arrayBuffer());
+    status.textContent = `Transcribing ${(audio.length / 16000).toFixed(1)} seconds locally…`;
+    const result = await transcriber(audio, { sampling_rate: 16000, return_timestamps: true, chunk_length_s: 30 });
+    const segments = (result.chunks || []).filter(chunk => chunk.timestamp && chunk.timestamp[0] !== null && chunk.text.trim()).map(chunk => {
+      const start = Number(chunk.timestamp[0]);
+      const end = Number(chunk.timestamp[1] ?? start);
+      return { start: Number(start.toFixed(3)), duration: Number(Math.max(0, end - start).toFixed(3)), text: chunk.text.trim() };
+    });
+    if (!segments.length) throw new Error('The model returned no timestamped transcript chunks.');
+    const output = {
+      source_name: file.name.replace(/\.wav$/i, ''),
+      transcript_source: 'transformers.js-whisper-browser',
+      transcription: { model: modelName, package_version: '3.8.1', language: modelName.endsWith('.en') ? 'en' : 'auto', generated: true, audio_processed_in_browser: true },
+      metadata: { language: modelName.endsWith('.en') ? 'en' : null, duration: Number((audio.length / 16000).toFixed(3)) },
+      segments,
+      total_segments: segments.length,
+    };
+    status.textContent = 'Saving timestamped transcript to this computer…';
+    const saved = await fetch('/save-transcript', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(output) });
+    if (!saved.ok) throw new Error(`Local save failed (HTTP ${saved.status}).`);
+    const receipt = await saved.json();
+    status.textContent = `Done: ${receipt.segments} timestamped chunks saved to ${receipt.saved}. Audio was processed locally.`;
+  } catch (error) {
+    status.textContent = `Transcription failed: ${error.message || error}`;
+  } finally {
+    run.disabled = false;
+  }
+});
+</script>
+</body>
+</html>

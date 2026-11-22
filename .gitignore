@@ -1,0 +1,14 @@
+.venv/
+.venv-whisper/
+work/
+outputs/
+__pycache__/
+*.py[cod]
+*.log
+.env
+.env.*
+!.env.example
+*.mp4
+*.wav
+*.mp3
+*.png
