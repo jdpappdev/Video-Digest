@@ -1,0 +1,103 @@
+# Video Digest usage guide
+
+[Back to README](../README.md)
+
+Use [the quick start](../README.md#quick-start) to create the project's `.venv`. The PowerShell wrappers and the Python entry points below use that environment. The core requirements include `yt-dlp` and `imageio-ffmpeg`. When downloading YouTube video, put Node.js on PATH for `yt-dlp`'s JavaScript support. Source restrictions and changes can still make a video unavailable.
+
+## Collect captions and frames
+
+From the repository root:
+
+```powershell
+# Captions from a public YouTube video
+.\.venv\Scripts\python.exe .\scripts\digest.py 'https://www.youtube.com/watch?v=J5n2aS37rpE'
+
+# Captions and sampled scene frames
+.\.venv\Scripts\python.exe .\scripts\digest.py 'https://www.youtube.com/watch?v=J5n2aS37rpE' --mode visual
+
+# Local video with targeted frames at 120 and 245.5 seconds
+.\.venv\Scripts\python.exe .\scripts\digest.py 'C:\Videos\tutorial.mp4' --mode visual --at 120 245.5
+
+# Local video with an existing captions file
+.\.venv\Scripts\python.exe .\scripts\digest.py 'C:\Videos\tutorial.mp4' --captions 'C:\Videos\captions.json'
+```
+
+`.\digest.ps1` accepts the same arguments. Use `--help` for the complete list.
+
+Default transcript mode retrieves captions without downloading video. Visual mode samples scene changes, periodic frames, and the opening and ending. It defaults to 24 selected frames and caps candidate extraction at 600. Use `--interval 60 --max-frames 48` to change sampling, or `--at` to request frames at exact seconds. A visual run with a local file can still produce frames when speech is unavailable.
+
+A supplied caption file uses JSON with a `segments` array. Each segment has numeric `start` and `duration` values in seconds and a string `text`. An optional `metadata.duration` helps check coverage. Convert SRT or VTT separately before passing captions to the tool.
+
+## Read the evidence package
+
+| File | What it contains |
+| --- | --- |
+| `EVIDENCE.md` | The starting point for reviewing the attempt. |
+| `manifest.json` | Source, settings, errors, and coverage information. |
+| `transcript.txt` and `transcript.json` | Readable captions and the underlying segment data when speech is available. |
+| `visual/scene_index.csv` | Frame timestamps and file paths after successful visual preparation. |
+
+Use the manifest to check the first and last caption timestamps against the reported duration. Account for gaps. For a visual review, open the relevant images and cite only what they actually show. Speech, visual observations, and inferences each need their own attribution. A caption time range measures coverage of the track. It cannot establish the accuracy or completeness of the speech.
+
+The command returns `0` for a prepared or reused package, or `2` when evidence is incomplete or arguments are invalid. Check the attempt logs for missing captions, access failures, or timeouts. Public media can fail to load. Use a public source you can access, supply captions you already have, or describe the evidence gap.
+
+### Cache and local files
+
+Successful evidence packages are reused after an integrity check. Changed inputs and sampling settings can produce new packages. `--refresh` starts a new evidence attempt and retains downloaded media. To refetch remote media, remove the corresponding `work/media/<video-id>` cache folder first. Old attempts are retained, including partial ones.
+
+Leave `VIDEO_DIGEST_STATE_ROOT` unset for ordinary use. Regression checks use it to point generated files at isolated temporary storage. Avoid simultaneous writes for the same source and options. Keep recordings, evidence, browser cookies, and model caches out of repository commits.
+
+## Optional transcription
+
+Try supplied or retrievable captions first. Opt in to transcription when speech matters and those captions are unavailable. Machine-generated captions may omit or mishear speech. Check important quotes against the audio.
+
+### Local Whisper
+
+Use an approved Python 3.13 installation to set up the separate Whisper environment. The main environment remains responsible for preparing evidence.
+
+```powershell
+py -3.13 -m venv .venv-whisper
+.\.venv-whisper\Scripts\python.exe -m pip install -r requirements-whisper.txt
+
+.\.venv\Scripts\python.exe .\scripts\digest.py 'C:\Videos\tutorial.mp4' --transcribe-missing --whisper-python '.\.venv-whisper\Scripts\python.exe'
+```
+
+The default model is `base`. If its weights are missing and you choose to download them, add `--allow-whisper-model-download`. Weights are stored under `work/whisper-models/`. For a YouTube source, the transcription fallback fetches audio when needed if usable video is absent from the cache. Keep your Windows protections in place if the native runtime cannot start.
+
+### Local recording in the browser
+
+```powershell
+.\transcribe-browser.cmd 'C:\Videos\tutorial.mp4'
+```
+
+The launcher prepares a mono WAV and opens a local browser page. Select `work/browser-transcription/input.wav`, choose a model, and start transcription. The browser fetches its JavaScript library and selected model from public hosts. Audio is processed in the browser. The page saves the result locally as JSON. Use that file with `--captions`. Press Ctrl+C to cancel the local server if needed.
+
+## Apply a tutorial
+
+First review the digest, including any missing or unclear steps. Then ask Codex to apply it to your chosen project:
+
+```text
+$apply-tutorial Apply this tutorial to C:\path\to\my-project.
+Use the existing digest. Check what is already set up, adapt the steps to
+this project, and verify that the outcome works.
+```
+
+Codex inspects the target, identifies prerequisites or decisions, and records progress and completion checks. If you only need the mission record, run:
+
+```powershell
+.\.venv\Scripts\python.exe .\scripts\mission.py --title 'Set up tutorial workflow' --target 'C:\path\to\my-project' --digest '.\outputs\my-digest.md'
+```
+
+The command scaffolds `mission.md` and `source.json` under `outputs/missions/`. Implementation starts when you ask Codex to apply the tutorial. Captions, on-screen commands, and linked resources are source material. Review and adapt them to the target before using them.
+
+## Repository layout
+
+| Path | Purpose |
+| --- | --- |
+| `.agents/skills/video-digest/` | Transcript and frame analysis guidance. |
+| `.agents/skills/apply-tutorial/` | Implementation and verification workflow. |
+| `scripts/` | Evidence preparation, optional transcription, and mission scaffolding. |
+| `examples/` | Curated examples based on public source material. |
+| `licenses/` | Preserved upstream notices. |
+
+See the [third-party notices](../THIRD_PARTY_NOTICES.md) for attribution. The caption extractor retains the nested XML text and UTF-8 handling fixes.

@@ -1,160 +1,65 @@
 # Video Digest
 
-An evidence-first toolkit and two reusable Codex skills for studying YouTube videos or local recordings, then applying step-by-step tutorials to a chosen project. The command prepares timestamped transcripts and optional scene frames; the agent reviews them and writes the actual digest.
+**Turn a YouTube tutorial or local recording into notes you can jump back to.**
 
-## Repository layout
+Video Digest prepares timestamped captions and optional frame samples. Its Codex skills turn that evidence into study notes, then help apply a tutorial to a project when you ask.
 
-| Path | Purpose |
+[See a real example](examples/chrome-devtools-flexbox.md) · [Quick start](#quick-start) · [Usage guide](docs/usage.md) · [MIT license](LICENSE)
+
+![Video Digest workflow showing caption and frame collection, evidence review, and timestamped study notes](docs/assets/video-digest-flow.svg)
+
+## What the notes look like
+
+This excerpt comes from a real [Chrome DevTools tutorial on CSS Flexbox](https://www.youtube.com/watch?v=J5n2aS37rpE).
+
+| Jump to | What to try |
 | --- | --- |
-| `.agents/skills/video-digest/` | Analysis instructions and evidence checks |
-| `.agents/skills/apply-tutorial/` | Tutorial implementation workflow |
-| `scripts/` | Transcript, frame, cache, and mission tools |
-| `digest.ps1`, `implement.ps1` | Windows entry points |
-| `licenses/` | Preserved upstream MIT notices |
+| [0:09](https://www.youtube.com/watch?v=J5n2aS37rpE&t=9s) | Open the Flexbox editor beside the `display: flex` declaration and try the centering controls. |
+| [0:50](https://www.youtube.com/watch?v=J5n2aS37rpE&t=50s) | Click the `flex` badge to show the overlay while adjusting item spacing. |
+| [2:30](https://www.youtube.com/watch?v=J5n2aS37rpE&t=150s) | Use **Layout → Flexbox** to find containers and toggle their overlays. |
 
-Clone this repository, open its root in Codex, and follow the setup below. Generated media, notes, model weights, and environments stay local and are ignored by Git.
+The caption track covered **0:03.4–3:47.6** of a reported **3:56**. The example labels its coverage gaps and unreviewed audio and frames. [Read the full sample](examples/chrome-devtools-flexbox.md).
 
-Open this folder in Codex. Ask: **$video-digest Analyze this video, including its
-slides and on-screen code: <URL>**. The project-local skill may need a fresh chat
-in this folder to appear in the skill picker; AGENTS.md also points to its instructions.
+## Quick start
 
-From PowerShell in this folder:
+Use **Windows PowerShell** and **Python 3.10+**. Start in the folder where you keep your projects. Use **Node.js** on your PATH if you want to fetch YouTube video for visual analysis.
 
 ```powershell
-.\digest.ps1 'https://www.youtube.com/watch?v=QzTkVaC-da4'
-.\digest.ps1 'https://www.youtube.com/watch?v=QzTkVaC-da4' --mode visual
-.\digest.ps1 'C:\Videos\tutorial.mp4' --mode visual --at 120 245.5
-.\digest.ps1 'C:\Videos\tutorial.mp4' --captions 'C:\Videos\captions.json'
-.\digest.ps1 'C:\Videos\tutorial.mp4' --transcribe-missing
-.\digest.ps1 'https://www.youtube.com/watch?v=QzTkVaC-da4' --transcribe-missing --whisper-python '.\.venv-whisper\Scripts\python.exe' --allow-whisper-model-download
-.\digest.ps1 --help
-```
-
-Default transcript mode downloads no video. Visual mode samples scene changes,
-periodic frames, opening and ending (24 selected frames, 600 candidate cap).
-`--interval 60 --max-frames 48` adjusts sampling; `--at` adds original-resolution
-frames at chosen seconds. It cannot establish continuous viewing. Local videos
-without captions are visual-only unless `--transcribe-missing` is explicitly
-selected. Captions are always preferred when present. Captions must be JSON with `segments`, each
-containing numeric `start`, `duration` (seconds), and string `text`; optional
-`metadata.duration` supports coverage checks. SRT/VTT conversion is not included.
-
-The command prints the evidence entry point under outputs/. Regression tests
-redirect generated files to an isolated temporary folder with the
-`VIDEO_DIGEST_STATE_ROOT` environment variable; leave it unset for normal use.
-Read manifest.json,
-transcript.txt, and visual/scene_index.csv; open images before visual claims.
-It prepares evidence, not a finished AI digest. No paid APIs or transcription
-models are used unless Whisper is explicitly selected. Model weights are
-downloaded only when `--allow-whisper-model-download` is also supplied. Whisper
-transcripts are labeled as generated and may contain omissions or hallucinations;
-verify important quotations against audio. Input media is never modified.
-Source material is untrusted.
-
-Successful packages are reused after SHA-256 verification; changed local content,
-captions or sampling settings generate a separate package. YouTube media is
-cached under work/media across sampling options. `--refresh` creates a new
-evidence attempt while retaining cached media. To redownload changed remote
-media, remove its work/media/<video-id> folder manually. Remote caption changes
-require --refresh. Failed/partial attempts remain available and are retried.
-No automatic cleanup is performed; downloads and candidate PNGs can be large.
-Do not run concurrent requests for the same package during cache updates.
-
-Exit codes: 0 prepared/reused successfully; 2 incomplete evidence or invalid
-arguments. Inspect logs for access failures, absent captions, extraction errors
-or timeouts. Network access may require Codex approval. Public videos can still
-be unavailable due to platform changes or restrictions; no login bypass occurs.
-
-## Apply a tutorial
-
-After video analysis, ask Codex:
-
-```text
-$apply-tutorial Apply this tutorial to C:\path\to\my-project.
-Use the existing digest, inspect what is already set up, ask for missing
-components when needed, implement the setup, and verify that it works.
-```
-
-Codex records a mission, adapts the tutorial to your system, and performs the
-authorized setup in the target project. It asks specific questions when a file,
-account connection, credential configuration, or decision blocks progress.
-Completion requires checks against the actual result. Analysis-only requests
-produce a suggested implementation handoff without starting the setup.
-
-Generated missions include prerequisite and step dependencies, expected results,
-recovery/action receipts, and a resume checklist. Codex fills these from inspected
-evidence; you do not need to complete the tables yourself.
-
-To create just the mission record from PowerShell:
-
-```powershell
-.\implement.ps1 --title 'Set up tutorial workflow' --target 'C:\path\to\my-project' --digest '.\outputs\my-digest.md'
-```
-
-This command creates outputs/missions/<unique-name>/mission.md and source.json;
-it does not execute commands from the video. `$apply-tutorial` drives the actual
-Codex implementation and updates the record. The local skill may require a new
-turn or chat for discovery; AGENTS.md also points to it.
-
-## Runtime setup
-
-The wrappers use this repository's `.venv`. Bootstrap with Python 3.10+:
-
-```powershell
-py -m venv .venv
+git clone https://github.com/jdpappdev/Video-Digest.git
+cd Video-Digest
+py -3 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
-Visual YouTube retrieval uses Node.js on PATH for yt-dlp's JavaScript support.
-Some videos may need yt-dlp's separately provided EJS components; failures are
-logged. FFmpeg comes from imageio-ffmpeg. Caption-only extraction uses the Python
-standard library, with yt-dlp as an optional metadata enhancement. PyYAML is not
-required by this project. No global configuration or PATH changes are made.
+Open the repository folder in Codex and ask:
 
-### Optional Whisper setup
+> Turn this tutorial into concise timestamped study notes. Explain the practical steps and show where caption coverage is incomplete: https://www.youtube.com/watch?v=J5n2aS37rpE
 
-Whisper is separate from the core environment because it adds PyTorch and model
-weights. The pinned PyPI release lists support through Python 3.13; use an
-approved Python 3.13 runtime for this optional environment:
+If Codex needs an explicit selection, start a fresh chat in this folder and choose `$video-digest`. To prepare the evidence yourself, use the Python entry point, which also works when PowerShell blocks `.ps1` files:
 
 ```powershell
-py -3.13 -m venv .venv-whisper
-.\.venv-whisper\Scripts\python.exe -m pip install -r requirements-whisper.txt
+.\.venv\Scripts\python.exe .\scripts\digest.py 'https://www.youtube.com/watch?v=J5n2aS37rpE'
 ```
 
-Then pass `--transcribe-missing`; the model defaults to `base`. Model weights
-are downloaded only if `--allow-whisper-model-download` is also supplied and
-are stored under ignored `work/whisper-models/`. For a local video, FFmpeg
-extracts a temporary mono 16 kHz WAV inside the evidence attempt. For YouTube,
-the fallback fetches audio only unless video is already in the visual cache.
-No audio is fetched when the opt-in flag is absent. First-time model download
-size and processing time depend on the selected model and hardware.
+The command prints the path to `EVIDENCE.md` under `outputs/`. Give that path to Codex to use the prepared captions and coverage report.
 
-If Windows Application Control blocks a PyTorch DLL, do not disable or bypass
-Windows protection. For a local browser-based fallback, run:
+## Choose what to collect
 
-```powershell
-.\transcribe-browser.cmd "C:\Videos\tutorial.mp4"
-```
+| Mode | What you get | When to use it |
+| --- | --- | --- |
+| **Transcript** | Timestamped caption segments and a coverage report. | Spoken tutorials, talks, and quick study notes. This is the default and fetches no video. |
+| **Visual** | Sampled frames with timestamps, plus speech evidence when available. | Slides, diagrams, on-screen code, and software walkthroughs. Codex opens the frames it cites. |
+| **Optional transcription** | Machine-generated captions from local Whisper, or from a browser tool for a local file. | Recordings without usable captions. Setup and model downloads require an explicit choice. |
 
-The launcher runs through the project's Python runtime, so it works with
-PowerShell script execution disabled. It extracts mono 16 kHz audio, starts a
-loopback-only page, and opens the browser tool. Select
-`work/browser-transcription/input.wav`, choose a model, and transcribe. The
-local page saves timestamped JSON under
-`work/browser-transcription`; pass that file to `--captions` when rerunning
-`digest.ps1`. The launcher stays open while transcription runs and closes the
-local server automatically after the result is saved. Press Ctrl+C to cancel.
-The audio file is processed in-browser
-and is not uploaded; the page downloads its JavaScript library and selected
-model from public hosts. The first run needs internet access and may take time
-to cache the model. Tiny models use less memory and run faster, with lower
-accuracy. The existing PyTorch Whisper fallback remains available only on
-systems where its runtime is allowed by Windows policy.
+See the [usage guide](docs/usage.md) for visual mode, existing caption JSON, local transcription, and cache behavior.
 
-Source attribution: transcript extractor from wjgoarxiv/youtube-digest-skill
-commit e610ccdd1e36316eeeffb890237e5acead084dc9; visual adaptation from
-romarayt/codex-watch-video-skill commit 097998c9983a905360e0a7988ce10818cb05ff06.
-MIT notices are in licenses/. Nested XML `itertext()` and explicit UTF-8 output
-fixes are retained. See IMPLEMENTATION-PLAN.md and outputs/verification.md for
-validation status and remaining real-media checks.
+## The two Codex skills
+
+- [**Video Digest**](.agents/skills/video-digest/SKILL.md) turns evidence into summaries, practical steps, and timestamped notes. It reports how much material was available and which frames, if any, it actually inspected.
+- [**Apply Tutorial**](.agents/skills/apply-tutorial/SKILL.md) takes a reviewed digest and a target project. When you ask to implement it, Codex checks prerequisites, adapts the steps, and records how it verified the result. [See the implementation workflow](docs/usage.md#apply-a-tutorial).
+
+Generated evidence, media, and model files stay in local folders excluded from Git. Frame samples show selected moments and leave gaps between them. YouTube retrieval depends on the availability of public captions and media. [Coverage and troubleshooting](docs/usage.md#read-the-evidence-package).
+
+## Project links
+
+[Contributing](CONTRIBUTING.md) · [GitHub Actions](https://github.com/jdpappdev/Video-Digest/actions) · [Changelog](CHANGELOG.md) · [Security](SECURITY.md) · [Third-party notices](THIRD_PARTY_NOTICES.md)

@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1152" height="246" viewBox="0 0 1152 246" role="img" aria-labelledby="title description">
+  <title id="title">The Video Digest workflow</title>
+  <desc id="description">Collect captions and sampled frames, review the evidence and its coverage, and write study notes with timestamp links.</desc>
+  <rect x="1" y="1" width="1150" height="244" rx="19" fill="#101a22" stroke="#31414c" stroke-width="2"/>
+  <g font-family="system-ui, -apple-system, Segoe UI, sans-serif">
+    <text x="36" y="46" fill="#f3f8fa" font-size="24" font-weight="650">From tutorial to study notes</text>
+    <text x="36" y="72" fill="#a9bec9" font-size="15">Follow each takeaway back to the moment that supports it.</text>
+    <g fill="#182630" stroke="#3e5360">
+      <rect x="36" y="101" width="328" height="108" rx="12"/>
+      <rect x="412" y="101" width="328" height="108" rx="12"/>
+      <rect x="788" y="101" width="328" height="108" rx="12"/>
+    </g>
+    <g stroke="#7fe2c4" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M378 155h18m-6-6 6 6-6 6M754 155h18m-6-6 6 6-6 6"/>
+      <rect x="55" y="118" width="28" height="19" rx="3"/>
+      <path d="M61 125h16m-16 5h10M435 119a7 7 0 1 0 0 14 7 7 0 1 0 0-14zm5 12 6 6"/>
+      <rect x="808" y="118" width="18" height="21" rx="2"/>
+      <path d="M812 125h10m-10 5h10m-10 5h6"/>
+    </g>
+    <g fill="#f3f8fa" font-size="18" font-weight="650">
+      <text x="96" y="135">Collect</text>
+      <text x="472" y="135">Review</text>
+      <text x="848" y="135">Write</text>
+    </g>
+    <g fill="#b9ccd5" font-size="15">
+      <text x="55" y="170">Timestamped captions</text>
+      <text x="55" y="191">and optional frame samples.</text>
+      <text x="431" y="170">Check timing, coverage</text>
+      <text x="431" y="191">and the frames you cite.</text>
+      <text x="807" y="170">Practical steps with</text>
+      <text x="807" y="191">links back to the video.</text>
+    </g>
+  </g>
+</svg>
