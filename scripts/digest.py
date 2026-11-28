@@ -3,6 +3,7 @@ import argparse
 import hashlib
 import json
 import math
+import os
 import shutil
 from pathlib import Path
 import subprocess
@@ -11,6 +12,9 @@ import time
 import uuid
 
 ROOT = Path(__file__).resolve().parents[1]
+STATE_ROOT = Path(os.environ.get('VIDEO_DIGEST_STATE_ROOT', ROOT)).resolve()
+OUTPUTS_ROOT = STATE_ROOT / 'outputs'
+WORK_ROOT = STATE_ROOT / 'work'
 
 
 def write(path, data):
@@ -71,7 +75,7 @@ def main():
                   captions=captions_hash, interval=a.interval if a.mode == 'visual' else None,
                   frames=a.max_frames if a.mode == 'visual' else None, at=a.at)
     key = hashlib.sha256(json.dumps(config, sort_keys=True).encode()).hexdigest()[:20]
-    base = ROOT / 'outputs' / key
+    base = OUTPUTS_ROOT / key
     base.mkdir(parents=True, exist_ok=True)
     cached = base / 'current.json'
     if cached.exists() and not a.refresh:
@@ -106,7 +110,7 @@ def main():
             return False
         command = [str(whisper_python), str(ROOT / 'scripts/transcribe_whisper.py'),
                    '--input', str(audio), '--output', str(transcript), '--model', a.whisper_model,
-                   '--language', a.whisper_language, '--model-dir', str(ROOT / 'work' / 'whisper-models')]
+                   '--language', a.whisper_language, '--model-dir', str(WORK_ROOT / 'whisper-models')]
         if a.allow_whisper_model_download:
             command.append('--allow-model-download')
         ok = run('whisper', command, 7200)
@@ -125,7 +129,7 @@ def main():
     if a.captions:
         transcript.write_bytes(a.captions.read_bytes())
     elif not local:
-        for pointer in ([] if a.refresh else (ROOT / 'outputs').glob('*/current.json')):
+        for pointer in ([] if a.refresh else OUTPUTS_ROOT.glob('*/current.json')):
             try:
                 entry = json.loads(pointer.read_text(encoding='utf-8'))
                 prior = pointer.parent / entry['attempt']
@@ -152,7 +156,7 @@ def main():
                     captions_ok = False
             if not captions_ok and a.transcribe_missing:
                 report['errors'] = [error for error in report['errors'] if not error.startswith('transcript failed;')]
-                media = ROOT / 'work' / 'media' / identity
+                media = WORK_ROOT / 'media' / identity
                 media.mkdir(parents=True, exist_ok=True)
                 audio_source = media / 'whisper-source.mp4'
                 # Reuse an existing visual cache when available; otherwise fetch audio only.
@@ -214,7 +218,7 @@ def main():
         media = Path(source) if local else None
         if not local:
             # Separate media cache permits new sampling/targets without another download.
-            media_dir = ROOT / 'work' / 'media' / identity
+            media_dir = WORK_ROOT / 'media' / identity
             media_dir.mkdir(parents=True, exist_ok=True)
             media_index = media_dir / 'complete.json'
             if media_index.exists():
@@ -237,7 +241,7 @@ def main():
                         report['errors'].append('Download did not produce exactly one media file')
         command = [sys.executable, str(ROOT / 'scripts/prepare_visuals.py'), '--input', str(media), '--workdir', str(visual), '--interval', str(a.interval), '--max-frames', str(a.max_frames)]
         reused_samples = False
-        for pointer in ([] if a.refresh else (ROOT / 'outputs').glob('*/current.json')):
+        for pointer in ([] if a.refresh else OUTPUTS_ROOT.glob('*/current.json')):
             try:
                 entry = json.loads(pointer.read_text(encoding='utf-8'))
                 prior = pointer.parent / entry['attempt']

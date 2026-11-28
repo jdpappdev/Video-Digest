@@ -39,7 +39,10 @@ selected. Captions are always preferred when present. Captions must be JSON with
 containing numeric `start`, `duration` (seconds), and string `text`; optional
 `metadata.duration` supports coverage checks. SRT/VTT conversion is not included.
 
-The command prints the evidence entry point under outputs/. Read manifest.json,
+The command prints the evidence entry point under outputs/. Regression tests
+redirect generated files to an isolated temporary folder with the
+`VIDEO_DIGEST_STATE_ROOT` environment variable; leave it unset for normal use.
+Read manifest.json,
 transcript.txt, and visual/scene_index.csv; open images before visual claims.
 It prepares evidence, not a finished AI digest. No paid APIs or transcription
 models are used unless Whisper is explicitly selected. Model weights are
