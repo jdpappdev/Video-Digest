@@ -18,6 +18,7 @@ import urllib.request
 import xml.etree.ElementTree as ET
 from html import unescape
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 
 _HTTP_HEADERS = {
     "User-Agent": (
@@ -34,16 +35,31 @@ _HTTP_HEADERS = {
 # ---------------------------------------------------------------------------
 
 def extract_video_id(url: str) -> str:
-    """Extract video ID from various YouTube URL formats."""
-    patterns = [
-        r'(?:v=|/v/|youtu\.be/)([a-zA-Z0-9_-]{11})',
-        r'(?:embed/)([a-zA-Z0-9_-]{11})',
-        r'^([a-zA-Z0-9_-]{11})$',
-    ]
-    for pattern in patterns:
-        match = re.search(pattern, url)
-        if match:
-            return match.group(1)
+    """Extract a bare ID or the video ID from a supported YouTube URL."""
+    url = url.strip()
+    id_pattern = r'[a-zA-Z0-9_-]{11}'
+    if re.fullmatch(id_pattern, url):
+        return url
+
+    parts = urlsplit(url)
+    if not parts.scheme and not parts.netloc:
+        parts = urlsplit('//' + url)
+    host = parts.hostname or ''
+    path = parts.path.strip('/').split('/')
+    video_id = ''
+    if parts.scheme in ('', 'http', 'https'):
+        if host in ('youtu.be', 'www.youtu.be') and len(path) == 1:
+            video_id = path[0]
+        elif host == 'youtube.com' or host.endswith('.youtube.com'):
+            if path in (['watch'], ['watch_popup']):
+                video_id = parse_qs(parts.query, keep_blank_values=True).get('v', [''])[0]
+            elif len(path) == 2 and path[0] in ('embed', 'v', 'shorts', 'live'):
+                video_id = path[1]
+        elif host in ('youtube-nocookie.com', 'www.youtube-nocookie.com'):
+            if len(path) == 2 and path[0] == 'embed':
+                video_id = path[1]
+    if re.fullmatch(id_pattern, video_id):
+        return video_id
     raise ValueError(f"Could not extract video ID from: {url}")
 
 
