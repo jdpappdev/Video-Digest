@@ -193,15 +193,21 @@ def main():
     if transcript.exists():
         try:
             data = json.loads(transcript.read_text(encoding='utf-8'))
-            if data.get('transcription', {}).get('generated'):
+            if not isinstance(data, dict):
+                raise ValueError('Transcript must be a JSON object')
+            metadata = data.get('metadata', {})
+            transcription = data.get('transcription', {})
+            if not isinstance(metadata, dict) or not isinstance(transcription, dict):
+                raise ValueError('Transcript metadata and transcription must be JSON objects')
+            if transcription.get('generated'):
                 report['transcript_source'] = data.get('transcript_source', 'machine-generated')
-                report['transcription'] = data['transcription']
+                report['transcription'] = transcription
             segments = data['segments']
             if not segments or any(not isinstance(s['text'], str) or not math.isfinite(s['start']) or s['start'] < 0 or not math.isfinite(s['duration']) or s['duration'] < 0 for s in segments):
                 raise ValueError('Invalid/empty segments')
             first = min(s['start'] for s in segments)
             end = max(s['start'] + s['duration'] for s in segments)
-            duration = data.get('metadata', {}).get('duration')
+            duration = metadata.get('duration')
             cursor, gaps, covered = first, [], 0.0
             for s in sorted(segments, key=lambda s: s['start']):
                 if s['start'] > cursor:
