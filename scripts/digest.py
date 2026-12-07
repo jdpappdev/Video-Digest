@@ -23,6 +23,21 @@ def write(path, data):
     temp.replace(path)
 
 
+def read_evidence_index(path):
+    entry = json.loads(path.read_text(encoding='utf-8'))
+    if not isinstance(entry, dict):
+        raise ValueError('Evidence index must be a JSON object')
+    attempt = entry.get('attempt')
+    if not isinstance(attempt, str) or attempt in ('', '..') or Path(attempt).name != attempt:
+        raise ValueError('Evidence index has an invalid attempt name')
+    files = entry.get('files')
+    if not isinstance(files, dict) or not {'EVIDENCE.md', 'manifest.json'} <= files.keys():
+        raise ValueError('Evidence index is missing required file hashes')
+    if type(entry.get('exit_code')) is not int or entry['exit_code'] != 0:
+        raise ValueError('Evidence index must point to a successful attempt')
+    return path.parent / attempt, files
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('source', help='YouTube URL/ID or local video')
@@ -80,11 +95,10 @@ def main():
     cached = base / 'current.json'
     if cached.exists() and not a.refresh:
         try:
-            previous = json.loads(cached.read_text(encoding='utf-8'))
-            folder = base / previous['attempt']
-            if previous['files'] and all((folder / name).is_file() and hashlib.sha256((folder / name).read_bytes()).hexdigest() == digest for name, digest in previous['files'].items()):
+            folder, files = read_evidence_index(cached)
+            if all((folder / name).is_file() and hashlib.sha256((folder / name).read_bytes()).hexdigest() == digest for name, digest in files.items()):
                 print('Cache hit: ' + str(folder / 'EVIDENCE.md'))
-                return previous['exit_code']
+                return 0
         except (OSError, ValueError, KeyError):
             pass
     folder = base / (time.strftime('%Y%m%d-%H%M%S') + '-' + uuid.uuid4().hex[:6])
@@ -131,11 +145,10 @@ def main():
     elif not local:
         for pointer in ([] if a.refresh else OUTPUTS_ROOT.glob('*/current.json')):
             try:
-                entry = json.loads(pointer.read_text(encoding='utf-8'))
-                prior = pointer.parent / entry['attempt']
+                prior, files = read_evidence_index(pointer)
                 previous_manifest = json.loads((prior / 'manifest.json').read_text(encoding='utf-8'))
                 previous = previous_manifest['config']
-                digest = entry['files'].get('transcript.json')
+                digest = files.get('transcript.json')
                 is_whisper = previous_manifest.get('transcript_source') == 'openai-whisper'
                 whisper_cache_matches = (not is_whisper) or (a.transcribe_missing and previous.get('whisper_model') == a.whisper_model and previous.get('whisper_language') == a.whisper_language)
                 if previous['identity'] == identity and previous['language'] == a.language and previous['captions'] is None and whisper_cache_matches and digest and hashlib.sha256((prior / 'transcript.json').read_bytes()).hexdigest() == digest:
@@ -249,12 +262,11 @@ def main():
         reused_samples = False
         for pointer in ([] if a.refresh else OUTPUTS_ROOT.glob('*/current.json')):
             try:
-                entry = json.loads(pointer.read_text(encoding='utf-8'))
-                prior = pointer.parent / entry['attempt']
+                prior, files = read_evidence_index(pointer)
                 prior_config = json.loads((prior / 'manifest.json').read_text(encoding='utf-8'))['config']
                 if {k: v for k, v in prior_config.items() if k != 'at'} != {k: v for k, v in config.items() if k != 'at'}:
                     continue
-                required = {n: digest for n, digest in entry['files'].items() if Path(n).parts[0] == 'visual' and ('frames-selected' in Path(n).parts or Path(n).name in ('manifest.json', 'scene_index.csv'))}
+                required = {n: digest for n, digest in files.items() if Path(n).parts[0] == 'visual' and ('frames-selected' in Path(n).parts or Path(n).name in ('manifest.json', 'scene_index.csv'))}
                 if not required or not all((prior / n).is_file() and hashlib.sha256((prior / n).read_bytes()).hexdigest() == digest for n, digest in required.items()):
                     continue
                 for n in required:
