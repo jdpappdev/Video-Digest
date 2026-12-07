@@ -31,6 +31,8 @@ def main():
                 if not 0 < length <= 20 * 1024 * 1024:
                     raise ValueError('Invalid transcript size.')
                 data = json.loads(self.rfile.read(length))
+                if not isinstance(data, dict):
+                    raise ValueError('Transcript must be a JSON object.')
                 segments = data.get('segments')
                 if not isinstance(segments, list) or not segments:
                     raise ValueError('Transcript has no segments.')
@@ -39,7 +41,10 @@ def main():
                             or not math.isfinite(segment.get('start')) or segment['start'] < 0
                             or not math.isfinite(segment.get('duration')) or segment['duration'] < 0):
                         raise ValueError('Transcript contains invalid segments.')
-                model = data.get('transcription', {}).get('model', 'whisper')
+                transcription = data.get('transcription', {})
+                if not isinstance(transcription, dict):
+                    raise ValueError('Transcription must be a JSON object.')
+                model = transcription.get('model', 'whisper')
                 stem = re.sub(r'[^A-Za-z0-9._-]+', '-', str(data.get('source_name', 'input'))).strip('.-')[:100] or 'input'
                 data.pop('source_name', None)
                 destination = output_dir / f'{stem}.transcript.json'
@@ -58,7 +63,7 @@ def main():
                 self.send_error(400, str(error))
 
     server = ThreadingHTTPServer((args.host, args.port), Handler)
-    print(f'Local transcription page: http://{args.host}:{args.port}/browser-transcribe.html', flush=True)
+    print(f'Local transcription page: http://{args.host}:{server.server_port}/browser-transcribe.html', flush=True)
     timeout = threading.Timer(30 * 60, server.shutdown)
     timeout.daemon = True
     timeout.start()
