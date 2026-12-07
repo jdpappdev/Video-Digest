@@ -6,7 +6,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from fetch_transcript import _parse_transcript_xml, fetch_metadata_from_page
+from fetch_transcript import _parse_transcript_xml, extract_video_id, fetch_metadata_from_page
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -22,6 +22,50 @@ def isolated_state():
 
 
 class RegressionTests(unittest.TestCase):
+    def test_youtube_video_id_formats(self):
+        video_id = 'J5n2aS37rpE'
+        for source in (
+            video_id,
+            f'www.youtube.com/watch?t=12&v={video_id}',
+            f'https://m.youtube.com/watch?v={video_id}#t=30',
+            f'https://youtu.be/{video_id}?si=share',
+            f'https://www.youtube.com/v/{video_id}',
+            f'https://www.youtube.com/embed/{video_id}',
+            f'https://www.youtube-nocookie.com/embed/{video_id}',
+            f'https://www.youtube.com/shorts/{video_id}?si=share',
+            f'https://www.youtube.com/live/{video_id}?si=share',
+        ):
+            with self.subTest(source=source):
+                self.assertEqual(extract_video_id(source), video_id)
+
+        for source in (
+            f'https://example.com/watch?v={video_id}',
+            f'https://www.youtube.com.example.com/shorts/{video_id}',
+            f'https://www.youtube.com/watch?v={video_id}x',
+            f'https://www.youtube.com/shorts/{video_id}x',
+            f'https://www.youtube.com/shorts/{video_id}/extra',
+        ):
+            with self.subTest(source=source), self.assertRaises(ValueError):
+                extract_video_id(source)
+
+    def test_youtube_share_links_reuse_caption_evidence(self):
+        temp, _, fixtures, env = isolated_state()
+        self.addCleanup(temp.cleanup)
+        captions = fixtures / 'captions.json'
+        captions.write_text(json.dumps({
+            'segments': [{'start': 0, 'duration': 1, 'text': 'supplied captions'}],
+        }), encoding='utf-8')
+        video_id = 'J5n2aS37rpE'
+        command = [sys.executable, str(ROOT / 'scripts/digest.py'), '--captions', str(captions)]
+        first = subprocess.run(command + [f'https://www.youtube.com/shorts/{video_id}'],
+                               capture_output=True, text=True, check=True, env=env)
+        evidence = Path(first.stdout.strip())
+        manifest = json.loads((evidence.parent / 'manifest.json').read_text(encoding='utf-8'))
+        self.assertEqual(manifest['source'], f'https://www.youtube.com/watch?v={video_id}')
+        second = subprocess.run(command + [f'https://www.youtube.com/live/{video_id}'],
+                                capture_output=True, text=True, check=True, env=env)
+        self.assertEqual(second.stdout.strip(), f'Cache hit: {evidence}')
+
     def test_nested_and_legacy_captions(self):
         for xml in ('<timedtext><body><p t="1000" d="2000"><s>café </s><s>世界</s></p></body></timedtext>',
                     '<transcript><text start="1" dur="2">café <b>世界</b></text></transcript>'):

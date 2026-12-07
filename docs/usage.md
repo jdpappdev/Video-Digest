@@ -6,6 +6,8 @@ Use [the quick start](../README.md#quick-start) to create the project's `.venv`.
 
 ## Collect captions and frames
 
+You can pass a YouTube watch, share, embed, Shorts, or live video link, or paste the 11-character video ID.
+
 From the repository root:
 
 ```powershell
