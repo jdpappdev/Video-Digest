@@ -1,11 +1,17 @@
+from contextlib import redirect_stderr, redirect_stdout
 import http.client
+import io
 import json
 from pathlib import Path
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
+import threading
 import unittest
+from unittest.mock import patch
 from urllib.parse import urlsplit
+
+import browser_transcribe_server
 
 SERVER = Path(__file__).with_name('browser_transcribe_server.py')
 
@@ -35,6 +41,17 @@ class BrowserTranscriptTests(unittest.TestCase):
                 if server.poll() is None:
                     server.kill()
                 server.communicate(timeout=5)
+
+    def test_idle_timeout_reports_that_no_transcript_was_saved(self):
+        make_timer = threading.Timer
+        with TemporaryDirectory() as directory:
+            arguments = [str(SERVER), '--port', '0', '--output-dir', directory]
+            with patch.object(sys, 'argv', arguments), patch.object(
+                threading, 'Timer', side_effect=lambda seconds, callback: make_timer(0.05, callback)
+            ), redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()) as errors:
+                self.assertEqual(browser_transcribe_server.main(), 1)
+            self.assertIn('without saving a transcript', errors.getvalue())
+            self.assertFalse(list(Path(directory).iterdir()))
 
     def save(self, port, data):
         connection = http.client.HTTPConnection('127.0.0.1', port, timeout=5)

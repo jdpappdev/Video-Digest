@@ -58,7 +58,7 @@ def main():
             print('Transcript saved; local server closed.')
         else:
             tail = (work / 'server.log').read_text(encoding='utf-8', errors='replace')[-1500:]
-            print('Local server stopped. Details:\n' + tail)
+            raise SystemExit('Local server stopped. Details:\n' + tail)
     except KeyboardInterrupt:
         print('\nClosing the local transcription server.')
     finally:
