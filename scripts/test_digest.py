@@ -100,6 +100,38 @@ class RegressionTests(unittest.TestCase):
         r = subprocess.run([sys.executable, str(ROOT / 'scripts/digest.py'), 'missing.mp4'], capture_output=True)
         self.assertEqual(r.returncode, 2)
 
+    def test_invalid_cache_index_rebuilds_evidence(self):
+        temp, _, fixtures, env = isolated_state()
+        self.addCleanup(temp.cleanup)
+        source = fixtures / 'source.mp4'
+        source.write_bytes(b'identity only; transcript mode never decodes video')
+        captions = fixtures / 'captions.json'
+        captions.write_text(json.dumps({
+            'segments': [{'start': 0, 'duration': 1, 'text': 'supplied captions'}],
+        }), encoding='utf-8')
+        command = [sys.executable, str(ROOT / 'scripts/digest.py'), str(source), '--captions', str(captions)]
+        first = subprocess.run(command, capture_output=True, text=True, check=True, env=env)
+        original = Path(first.stdout.strip())
+        pointer = original.parent.parent / 'current.json'
+        valid = json.loads(pointer.read_text(encoding='utf-8'))
+        for invalid in (
+            [],
+            {**valid, 'attempt': 123},
+            {**valid, 'files': ['EVIDENCE.md']},
+            {**valid, 'exit_code': '0'},
+        ):
+            with self.subTest(invalid=invalid):
+                pointer.write_text(json.dumps(invalid), encoding='utf-8')
+                result = subprocess.run(command, capture_output=True, text=True, env=env)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                rebuilt = Path(result.stdout.strip())
+                self.assertTrue(rebuilt.is_file())
+                self.assertNotEqual(rebuilt, original)
+                self.assertTrue(original.is_file())
+                self.assertEqual(json.loads(pointer.read_text(encoding='utf-8'))['attempt'], rebuilt.parent.name)
+                reused = subprocess.run(command, capture_output=True, text=True, check=True, env=env)
+                self.assertEqual(reused.stdout.strip(), f'Cache hit: {rebuilt}')
+
     def test_malformed_caption_objects_leave_diagnostic_evidence(self):
         temp, state, fixtures, env = isolated_state()
         self.addCleanup(temp.cleanup)
