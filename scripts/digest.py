@@ -18,9 +18,12 @@ WORK_ROOT = STATE_ROOT / 'work'
 
 
 def write(path, data):
-    temp = path.with_suffix(path.suffix + '.tmp')
-    temp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding='utf-8')
-    temp.replace(path)
+    temp = path.with_name(f'.{path.name}.{uuid.uuid4().hex}.tmp')
+    try:
+        temp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding='utf-8')
+        temp.replace(path)
+    finally:
+        temp.unlink(missing_ok=True)
 
 
 def read_evidence_index(path):
