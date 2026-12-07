@@ -56,6 +56,35 @@ class RegressionTests(unittest.TestCase):
         r = subprocess.run([sys.executable, str(ROOT / 'scripts/digest.py'), 'missing.mp4'], capture_output=True)
         self.assertEqual(r.returncode, 2)
 
+    def test_malformed_caption_objects_leave_diagnostic_evidence(self):
+        temp, state, fixtures, env = isolated_state()
+        self.addCleanup(temp.cleanup)
+        source = fixtures / 'source.mp4'
+        source.write_bytes(b'identity only; transcript mode never decodes video')
+        captions = fixtures / 'captions.json'
+        segment = {'start': 0, 'duration': 1, 'text': 'valid segment'}
+        cases = (
+            ([], 'Transcript must be a JSON object'),
+            ({'segments': [segment], 'metadata': []}, 'metadata and transcription must be JSON objects'),
+            ({'segments': [segment], 'transcription': None}, 'metadata and transcription must be JSON objects'),
+        )
+        for payload, message in cases:
+            with self.subTest(payload=payload):
+                captions.write_text(json.dumps(payload), encoding='utf-8')
+                result = subprocess.run([
+                    sys.executable, str(ROOT / 'scripts/digest.py'), str(source),
+                    '--captions', str(captions),
+                ], capture_output=True, text=True, env=env)
+
+                self.assertEqual(result.returncode, 2, result.stderr)
+                self.assertNotIn('Traceback', result.stderr)
+                evidence = Path(result.stdout.strip())
+                self.assertTrue(evidence.is_file())
+                manifest = json.loads((evidence.parent / 'manifest.json').read_text(encoding='utf-8'))
+                self.assertIn(message, manifest['errors'][0])
+                self.assertFalse((evidence.parent / 'transcript.txt').exists())
+                self.assertFalse((evidence.parent.parent / 'current.json').exists())
+
     def test_generated_caption_provenance(self):
         temp, state, fixtures, env = isolated_state()
         try:
