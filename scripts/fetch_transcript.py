@@ -161,8 +161,8 @@ def _parse_transcript_xml(xml_content: str) -> list[dict]:
             text = unescape("".join(elem.itertext())).strip()
             if text:
                 segments.append({
-                    "start": round(start_ms / 1000, 1),
-                    "duration": round(dur_ms / 1000, 1),
+                    "start": start_ms / 1000,
+                    "duration": dur_ms / 1000,
                     "text": text,
                 })
 
@@ -176,8 +176,8 @@ def _parse_transcript_xml(xml_content: str) -> list[dict]:
         text = unescape("".join(elem.itertext())).strip()
         if text:
             segments.append({
-                "start": round(start_time, 1),
-                "duration": round(dur, 1),
+                "start": start_time,
+                "duration": dur,
                 "text": text,
             })
 
@@ -236,8 +236,8 @@ def fetch_transcript_api(video_id: str, language: str = "en") -> list[dict]:
 
     return [
         {
-            "start": round(s.start, 1),
-            "duration": round(s.duration, 1),
+            "start": s.start,
+            "duration": s.duration,
             "text": s.text,
         }
         for s in transcript
