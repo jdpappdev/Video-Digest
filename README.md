@@ -2,7 +2,7 @@
 
 **Turn a YouTube tutorial or local recording into notes you can jump back to.**
 
-Video Digest prepares timestamped captions and optional frame samples. Its Codex skills turn that evidence into study notes, then help apply a tutorial to a project when you ask.
+Video Digest prepares timestamped captions, optional frame samples, and local shot breakdowns. Its Codex skills turn that evidence into study notes, then help apply a tutorial to a project when you ask.
 
 [See a real example](examples/chrome-devtools-flexbox.md) · [Quick start](#quick-start) · [Usage guide](docs/usage.md) · [MIT license](LICENSE)
 
@@ -49,9 +49,27 @@ The command prints the path to `EVIDENCE.md` under `outputs/`. Give that path to
 | --- | --- | --- |
 | **Transcript** | Timestamped caption segments and a coverage report. | Spoken tutorials, talks, and quick study notes. This is the default and fetches no video. |
 | **Visual** | Sampled frames with timestamps, plus speech evidence when available. | Slides, diagrams, on-screen code, and software walkthroughs. Codex opens the frames it cites. |
+| **Optional shot breakdown** | Cut times, storyboards, and first and last reference frames through REA Video. | Editing rhythms, examples, and shot-by-shot research. |
 | **Optional transcription** | Machine-generated captions from local Whisper, or from a browser tool for a local file. | Recordings without usable captions. Setup and model downloads require an explicit choice. |
 
 See the [usage guide](docs/usage.md) for visual mode, existing caption JSON, local transcription, and cache behavior.
+
+## Shot breakdowns with optional OCR
+
+Add `--shot-breakdown` when you want shot timings and reference frames. Video
+Digest processes the accessible video locally and links `shot-breakdown/VIDEO.md`
+from the evidence package.
+
+**OCR is optional and off by default.** Add `--shot-ocr` to read burned-in
+captions or visible labels. Use timed captions or optional speech transcription
+for spoken words. Check OCR output against the frame before quoting it.
+
+```powershell
+.\.venv\Scripts\python.exe .\scripts\digest.py 'C:\Videos\tutorial.mp4' --shot-breakdown
+.\.venv\Scripts\python.exe .\scripts\digest.py 'C:\Videos\tutorial.mp4' --shot-breakdown --shot-ocr
+```
+
+[Set up the optional REA Video workflow](docs/usage.md#optional-shot-breakdown).
 
 ## The two Codex skills
 

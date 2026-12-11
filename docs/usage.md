@@ -49,6 +49,47 @@ Successful evidence packages are reused after an integrity check. Changed inputs
 
 Leave `VIDEO_DIGEST_STATE_ROOT` unset for ordinary use. Regression checks use it to point generated files at isolated temporary storage. Avoid simultaneous writes for the same source and options. Keep recordings, evidence, browser cookies, and model caches out of repository commits.
 
+## Optional shot breakdown
+
+[REA Video](https://github.com/JuneYaooo/rea-video) provides cut times, a
+storyboard, and first and last frames per shot. Install it separately if you
+need shot-level evidence. Put both `ffmpeg` and `ffprobe` on PATH.
+
+From the Video Digest repository root, use Python 3.13 for the separate
+REA Video environment. Then prepare the face detector explicitly.
+
+```powershell
+py -3.13 -m venv .venv-rea
+.\.venv-rea\Scripts\python.exe -m pip install "rea-video @ git+https://github.com/JuneYaooo/rea-video.git@79840bd201216ffa040a9ac93d4eaf1a0cda0266"
+.\.venv\Scripts\python.exe .\scripts\rea_shots.py --prepare-models
+.\.venv\Scripts\python.exe .\scripts\digest.py 'C:\Videos\tutorial.mp4' --shot-breakdown
+```
+
+If you already have the pinned CLI on PATH, it can be reused. You can also set
+`VIDEO_DIGEST_REA_CLI` to its executable path. Shot collection runs locally
+without a vision API. `--shot-breakdown` enables visual mode and uses the same
+video as the frame sampler, including cached media for accessible YouTube sources.
+Open `shot-breakdown/VIDEO.md`, `report.html`, and `storyboard.jpg` in the
+shot package, then review the frames before relying on inferred production labels.
+
+### Enable OCR only when you need visible text
+
+The default shot run leaves OCR off. If you need Latin-script text from a
+frame, install the OCR extra in the REA Video environment, prepare the OCR
+model, and explicitly opt in to OCR for that run.
+
+```powershell
+.\.venv-rea\Scripts\python.exe -m pip install "rea-video[ocr] @ git+https://github.com/JuneYaooo/rea-video.git@79840bd201216ffa040a9ac93d4eaf1a0cda0266"
+.\.venv\Scripts\python.exe .\scripts\rea_shots.py --prepare-models --ocr
+.\.venv\Scripts\python.exe .\scripts\digest.py 'C:\Videos\tutorial.mp4' --shot-breakdown --shot-ocr
+```
+
+Model preparation downloads the selected files and checks their hashes under
+`work/rea-video/models/`. Digest runs use those cached models. If an OCR pass
+finds subtitle lines, its draft SRT appears at
+`shot-breakdown/packaging/subtitles.srt`. Preserve approved caption files and
+verify visible wording and timing separately from spoken dialogue.
+
 ## Optional transcription
 
 Try supplied or retrievable captions first. Opt in to transcription when speech matters and those captions are unavailable. Machine-generated captions may omit or mishear speech. Check important quotes against the audio.

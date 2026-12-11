@@ -1,5 +1,6 @@
 .venv/
 .venv-whisper/
+.venv-rea/
 work/
 outputs/
 __pycache__/

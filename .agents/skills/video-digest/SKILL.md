@@ -23,6 +23,12 @@ unreviewed ranges. For unreadable text or transitions rerun with --at seconds
 Never invent blurred code or continuous action between sampled frames. Candidate
 cap warnings mean middle/late coverage can be incomplete. No login/DRM bypass.
 
+When a request calls for editing rhythms, detected cuts, or per-shot reference
+frames, use `--shot-breakdown` and open the relevant frames in its `VIDEO.md`
+package. Use `--shot-breakdown --shot-ocr` only for a visible-text requirement.
+Model preparation is explicit. Keep speech grounded in timed captions, and
+check inferred camera movements and production labels against the frames.
+
 Label Whisper output as machine-generated, preserve that attribution in notes,
 and independently verify exact quotes against audio when possible. Speech
 recognition can omit or hallucinate words. Do not claim human audio review unless

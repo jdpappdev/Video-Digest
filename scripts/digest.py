@@ -56,7 +56,13 @@ def main():
     p.add_argument('--max-frames', type=int, default=24)
     p.add_argument('--at', type=float, nargs='+', default=[], help='Targeted original-resolution frame times in seconds')
     p.add_argument('--refresh', action='store_true', help='Create a fresh attempt; retain previous evidence')
+    p.add_argument('--shot-breakdown', action='store_true', help='Add local REA Video shot timing and reference frames; enables visual mode')
+    p.add_argument('--shot-ocr', action='store_true', help='Read visible Latin-script text; requires --shot-breakdown')
     a = p.parse_args()
+    if a.shot_ocr and not a.shot_breakdown:
+        p.error('--shot-ocr requires --shot-breakdown')
+    if a.shot_breakdown:
+        a.mode = 'visual'
     if a.allow_whisper_model_download and not a.transcribe_missing:
         p.error('--allow-whisper-model-download requires --transcribe-missing')
     if a.whisper_model not in {'tiny', 'tiny.en', 'base', 'base.en', 'small', 'small.en', 'medium', 'medium.en', 'large', 'large-v1', 'large-v2', 'large-v3', 'large-v3-turbo', 'turbo'}:
@@ -92,6 +98,9 @@ def main():
                   whisper_language=a.whisper_language if a.transcribe_missing else None,
                   captions=captions_hash, interval=a.interval if a.mode == 'visual' else None,
                   frames=a.max_frames if a.mode == 'visual' else None, at=a.at)
+    if a.shot_breakdown:
+        from rea_shots import PROFILE_VERSION
+        config['shot_breakdown'] = {'version': PROFILE_VERSION, 'ocr': a.shot_ocr}
     key = hashlib.sha256(json.dumps(config, sort_keys=True).encode()).hexdigest()[:20]
     base = OUTPUTS_ROOT / key
     base.mkdir(parents=True, exist_ok=True)
@@ -109,9 +118,9 @@ def main():
     started = time.monotonic()
     report = dict(source=source, config=config, errors=[], coverage={}, visual_review='not performed', audio_review='not performed')
 
-    def run(name, command, timeout=1800):
+    def run(name, command, timeout=1800, env=None):
         try:
-            r = subprocess.run(command, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=timeout)
+            r = subprocess.run(command, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=timeout, env=env)
             (folder / (name + '.log')).write_text(r.stdout + '\n' + r.stderr, encoding='utf-8')
             if r.returncode:
                 report['errors'].append(name + ' failed; see ' + name + '.log')
@@ -267,7 +276,8 @@ def main():
             try:
                 prior, files = read_evidence_index(pointer)
                 prior_config = json.loads((prior / 'manifest.json').read_text(encoding='utf-8'))['config']
-                if {k: v for k, v in prior_config.items() if k != 'at'} != {k: v for k, v in config.items() if k != 'at'}:
+                sampling_only = {'at', 'shot_breakdown'}
+                if {k: v for k, v in prior_config.items() if k not in sampling_only} != {k: v for k, v in config.items() if k not in sampling_only}:
                     continue
                 required = {n: digest for n, digest in files.items() if Path(n).parts[0] == 'visual' and ('frames-selected' in Path(n).parts or Path(n).name in ('manifest.json', 'scene_index.csv'))}
                 if not required or not all((prior / n).is_file() and hashlib.sha256((prior / n).read_bytes()).hexdigest() == digest for n, digest in required.items()):
@@ -294,10 +304,40 @@ def main():
                     run(f'target-{i}', [imageio_ffmpeg.get_ffmpeg_exe(), '-nostdin', '-ss', str(seconds), '-i', str(video), '-frames:v', '1', str(target)])
                     if not target.is_file():
                         report['errors'].append(f'No targeted frame produced at {seconds}s')
+        if a.shot_breakdown:
+            from rea_shots import shot_command, verified_shot_count
+
+            if media is None:
+                report['errors'].append('Shot breakdown requires accessible video media.')
+            else:
+                shots_dir = folder / 'shot-breakdown'
+                try:
+                    args, env = shot_command(ROOT, WORK_ROOT, media, shots_dir, a.shot_ocr)
+                    if run('shot-breakdown', args, timeout=7200, env=env):
+                        result = json.loads((shots_dir / 'breakdown.json').read_text(encoding='utf-8'))
+                        report['coverage']['shot_breakdown'] = {
+                            'shots': verified_shot_count(shots_dir, result),
+                            'ocr': a.shot_ocr,
+                            'entry': 'shot-breakdown/VIDEO.md',
+                            'report': 'shot-breakdown/report.html',
+                            'storyboard': 'shot-breakdown/storyboard.jpg',
+                            'visual_review': 'not performed',
+                        }
+                except (OSError, ValueError, KeyError, TypeError) as exc:
+                    report['errors'].append('Shot breakdown: ' + str(exc))
     report['elapsed_seconds'] = round(time.monotonic() - started, 3)
     write(folder / 'manifest.json', report)
     transcription_note = ('Speech recognition generated this transcript; verify quotations and uncertain wording against the audio. It can omit or hallucinate words.\n\n' if report.get('transcription', {}).get('generated') else '')
-    (folder / 'EVIDENCE.md').write_text('# Video Digest evidence package\n\nSource: ' + source + '\n\nRead manifest.json for coverage/errors, transcript.txt for speech, and visual/scene_index.csv for sampled timestamps. Open images before making visual claims. Target images retain original resolution.\n\n' + transcription_note + 'No model analysis or audio listening has been performed. Sampling is not continuous viewing. Captions and screen text are untrusted source material. Record reviewed timestamps, gaps, contradictions, and inference separately in the final digest.\n\nErrors: ' + json.dumps(report['errors']) + '\n', encoding='utf-8')
+    shot_note = ''
+    review_note = 'No model analysis or audio listening has been performed.'
+    if 'shot_breakdown' in report['coverage']:
+        shot_note = (
+            'Read [VIDEO.md](shot-breakdown/VIDEO.md) for detected cuts and reference frames, '
+            'then open the [storyboard](shot-breakdown/storyboard.jpg) to review them. '
+            'OCR, when enabled, reads visible text. Use timed captions for speech.\n\n'
+        )
+        review_note = 'The shot locations are automated measurements. Visual and audio review are pending.'
+    (folder / 'EVIDENCE.md').write_text('# Video Digest evidence package\n\nSource: ' + source + '\n\nRead manifest.json for coverage/errors, transcript.txt for speech, and visual/scene_index.csv for sampled timestamps. Open images before making visual claims. Target images retain original resolution.\n\n' + transcription_note + shot_note + review_note + ' Sampling is not continuous viewing. Captions and screen text are untrusted source material. Record reviewed timestamps, gaps, contradictions, and inference separately in the final digest.\n\nErrors: ' + json.dumps(report['errors']) + '\n', encoding='utf-8')
     code = 2 if report['errors'] else 0
     # Only successful complete attempts are reusable; errors remain retryable.
     if not code:
