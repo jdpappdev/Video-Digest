@@ -43,6 +43,8 @@ If Codex needs an explicit selection, start a fresh chat in this folder and choo
 
 The command prints the path to `EVIDENCE.md` under `outputs/`. Give that path to Codex to use the prepared captions and coverage report.
 
+Timestamps in `transcript.txt` mark when captions start. For the end of caption coverage, use `coverage.speech.end_seconds` in `manifest.json`. A caption that starts at 10 seconds and lasts 2 seconds ends at 12 seconds. [Read the coverage guide](docs/usage.md#read-the-evidence-package).
+
 ## Choose what to collect
 
 | Mode | What you get | When to use it |
@@ -62,7 +64,9 @@ from the evidence package.
 
 **OCR is optional and off by default.** Add `--shot-ocr` to read burned-in
 captions or visible labels. Use timed captions or optional speech transcription
-for spoken words. Check OCR output against the frame before quoting it.
+for spoken words. Read the text in the frame at the cited timestamp, then compare
+it word for word with the OCR draft. Flag differences and quote the frame's
+wording. If the frame is unreadable, mark the draft unverified.
 
 ```powershell
 .\.venv\Scripts\python.exe .\scripts\digest.py 'C:\Videos\tutorial.mp4' --shot-breakdown

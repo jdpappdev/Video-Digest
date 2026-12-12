@@ -39,7 +39,16 @@ A supplied caption file uses JSON with a `segments` array. Each segment has nume
 | `transcript.txt` and `transcript.json` | Readable captions and the underlying segment data when speech is available. |
 | `visual/scene_index.csv` | Frame timestamps and file paths after successful visual preparation. |
 
-Use the manifest to check the first and last caption timestamps against the reported duration. Account for gaps. For a visual review, open the relevant images and cite only what they actually show. Speech, visual observations, and inferences each need their own attribution. A caption time range measures coverage of the track. It cannot establish the accuracy or completeness of the speech.
+Use `coverage.speech.first_seconds` and `coverage.speech.end_seconds` in the
+manifest to report the caption range. Compare it with the reported video duration
+and account for gaps. Each bracketed timestamp in `transcript.txt` marks a cue
+start. In `transcript.json`, add each cue's `start` and `duration` to recover its
+end, then use the latest end for coverage. If you have only cue starts and no
+recorded endpoint, leave the coverage end unknown.
+
+Open the relevant images before citing visual details. Distinguish speech, visual
+observations, and inferences. The caption span describes track timing. Speech
+accuracy and completeness need separate evidence.
 
 The command returns `0` for a prepared or reused package, or `2` when evidence is incomplete or arguments are invalid. Check the attempt logs for missing captions, access failures, or timeouts. Public media can fail to load. Use a public source you can access, supply captions you already have, or describe the evidence gap.
 
@@ -87,8 +96,11 @@ model, and explicitly opt in to OCR for that run.
 Model preparation downloads the selected files and checks their hashes under
 `work/rea-video/models/`. Digest runs use those cached models. If an OCR pass
 finds subtitle lines, its draft SRT appears at
-`shot-breakdown/packaging/subtitles.srt`. Preserve approved caption files and
-verify visible wording and timing separately from spoken dialogue.
+`shot-breakdown/packaging/subtitles.srt`. Read the wording directly from the
+matching frame, then compare it with the OCR draft. For a mismatch, record the
+timestamp, draft text, and verified frame wording. If the text is unreadable,
+try a sharper targeted frame or mark the wording unverified and omit the exact
+quote. Preserve approved captions and keep visible text separate from speech.
 
 ## Optional transcription
 
