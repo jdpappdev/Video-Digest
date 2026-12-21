@@ -20,6 +20,8 @@ This excerpt comes from a real [Chrome DevTools tutorial on CSS Flexbox](https:/
 
 The caption track covered **0:03.4–3:47.6** of a reported **3:56**. The example labels its coverage gaps and unreviewed audio and frames. [Read the full sample](examples/chrome-devtools-flexbox.md).
 
+Visual digests distinguish what the captions describe from what an inspected frame shows. When they support different parts of a step, the notes link to each moment separately. The recap keeps the same distinction.
+
 ## Quick start
 
 Use **Windows PowerShell** and **Python 3.10+**. Start in the folder where you keep your projects. Use **Node.js** on your PATH if you want to fetch YouTube video for visual analysis.

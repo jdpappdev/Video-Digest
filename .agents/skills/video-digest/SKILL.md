@@ -30,6 +30,20 @@ Actually open selected images and match their scene_index.csv timestamps to
 speech. Extraction alone is not visual review. Record reviewed timestamps and
 unreviewed ranges. For unreadable text or transitions rerun with --at seconds
 (original-resolution targeted frames); media is cached across sampling options.
+For timestamped notes, anchor each material step to the first supplied cue or
+inspected frame that supports it. Label steps as caption, frame, or both, and
+give separate times if those sources support different parts of the step.
+Use the actual inspected frame time for a screen detail. For YouTube links,
+round the link target down to a whole second so it opens at or before the
+evidence. Keep any useful fractional precision in the visible timestamp.
+
+Keep the same attribution in the TL;DR, recap, and coverage notes. For a
+material detail, say whether the captions describe it, an inspected frame
+shows it, or each supports a different part. Give those parts separate clauses
+when they differ. Treat CSS or UI wording reconstructed from speech as
+caption-derived. Only describe wording as visible when it was read from the
+frame. Check that the recap preserves the evidence attributed in the notes.
+
 Never invent blurred code or continuous action between sampled frames. Candidate
 cap warnings mean middle/late coverage can be incomplete. No login/DRM bypass.
 
