@@ -1,89 +1,70 @@
 # Video Digest
 
-**Turn a YouTube tutorial or local recording into notes you can jump back to.**
+**Timestamped study notes and tutorial handoffs for Codex.**
 
-Video Digest prepares timestamped captions, optional frame samples, and local shot breakdowns. Its Codex skills turn that evidence into study notes, then help apply a tutorial to a project when you ask.
+Video Digest turns YouTube tutorials and local recordings into notes you can use while you work. Follow a takeaway back to the caption or frame that supports it, check the exact wording of a menu or code example, and hand the steps to Codex when you’re ready to try them in your own project.
 
-[See a real example](examples/chrome-devtools-flexbox.md) · [Quick start](#quick-start) · [Usage guide](docs/usage.md) · [MIT license](LICENSE)
+[Quick start](#quick-start) · [Sample digest](examples/chrome-devtools-flexbox.md) · [Usage guide](docs/usage.md)
 
-![Video Digest workflow showing caption and frame collection, evidence review, and timestamped study notes](docs/assets/video-digest-flow.svg)
+![Video Digest workflow with caption and frame collection, evidence review, and timestamped study notes](docs/assets/video-digest-flow.svg)
+
+## What you can do with it
+
+- **Study a tutorial.** Get the practical steps in order, with timestamps you can jump back to and coverage notes that show where captions are missing.
+- **Check what was on screen.** Review sampled frames for slides, commands, diagrams, and interface controls. When captions describe an action and a frame shows a different part of that action, each gets its own timestamp. The recap preserves that distinction.
+- **Break down an edit.** Collect cut times, a storyboard, and reference frames for each shot. Enable OCR when the visible text matters and check its wording against the frame.
+- **Apply what you learned.** Give a reviewed digest to Codex along with your target project. It can check what’s already in place, adapt the tutorial steps, and verify that they work in your setup.
 
 ## What the notes look like
 
-This excerpt comes from a real [Chrome DevTools tutorial on CSS Flexbox](https://www.youtube.com/watch?v=J5n2aS37rpE).
+In our test of a Chrome DevTools tutorial, the captions described how to find an affected element. The sampled frame showed the detail list. Video Digest recorded each observation at its own time.
 
-| Jump to | What to try |
-| --- | --- |
-| [0:09](https://www.youtube.com/watch?v=J5n2aS37rpE&t=9s) | Open the Flexbox editor beside the `display: flex` declaration and try the centering controls. |
-| [0:50](https://www.youtube.com/watch?v=J5n2aS37rpE&t=50s) | Click the `flex` badge to show the overlay while adjusting item spacing. |
-| [2:30](https://www.youtube.com/watch?v=J5n2aS37rpE&t=150s) | Use **Layout → Flexbox** to find containers and toggle their overlays. |
+| Time | Evidence | Study note |
+| --- | --- | --- |
+| `0:40.04` | Inspected frame | The CSS Overview report shows a list of elements using the border color `#DADCE0`. |
+| `0:41.5`, `0:43.8` | Captions | The presenter says you can open an affected element in the Elements panel and fix the color there. |
 
-The caption track covered **0:03.4–3:47.6** of a reported **3:56**. The example labels its coverage gaps and unreviewed audio and frames. [Read the full sample](examples/chrome-devtools-flexbox.md).
-
-Visual digests distinguish what the captions describe from what an inspected frame shows. When they support different parts of a step, the notes link to each moment separately. The recap keeps the same distinction.
+See the [full caption-based sample](examples/chrome-devtools-flexbox.md) for a separate tutorial on debugging Flexbox.
 
 ## Quick start
 
-Use **Windows PowerShell** and **Python 3.10+**. Start in the folder where you keep your projects. Use **Node.js** on your PATH if you want to fetch YouTube video for visual analysis.
+Clone or download this repository using **Code**. Open its folder in Windows PowerShell with **Python 3.11 or newer** installed. The regression checks use Python 3.13. Install **Node.js** if you plan to download YouTube video for frame analysis.
 
 ```powershell
-git clone https://github.com/jdpappdev/Video-Digest.git
-cd Video-Digest
 py -3 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
-Open the repository folder in Codex and ask:
+Open this repository in Codex and start with a prompt like this. Add a YouTube link or a local video path on the next line.
 
-> Turn this tutorial into concise timestamped study notes. Explain the practical steps and show where caption coverage is incomplete: https://www.youtube.com/watch?v=J5n2aS37rpE
+> $video-digest Give me timestamped study notes for this tutorial. Capture the steps I can try and point out gaps in the available evidence.
 
-If Codex needs an explicit selection, start a fresh chat in this folder and choose `$video-digest`. To prepare the evidence yourself, use the Python entry point, which also works when PowerShell blocks `.ps1` files:
+To prepare evidence directly from a local recording and a timed caption file, replace these example paths with your own.
 
 ```powershell
-.\.venv\Scripts\python.exe .\scripts\digest.py 'https://www.youtube.com/watch?v=J5n2aS37rpE'
+.\.venv\Scripts\python.exe .\scripts\digest.py '.\tutorial.mp4' --captions '.\captions.json' --mode visual
 ```
 
-The command prints the path to `EVIDENCE.md` under `outputs/`. Give that path to Codex to use the prepared captions and coverage report.
-
-Timestamps in `transcript.txt` mark when captions start. For the end of caption coverage, use `coverage.speech.end_seconds` in `manifest.json`. A caption that starts at 10 seconds and lasts 2 seconds ends at 12 seconds. [Read the coverage guide](docs/usage.md#read-the-evidence-package).
+The command prints the path to `EVIDENCE.md`. Open it for the transcript, frame index, and coverage report, or give that path to Codex for the digest. The [usage guide](docs/usage.md#collect-captions-and-frames) covers YouTube inputs, caption JSON, and precise frame timestamps.
 
 ## Choose what to collect
 
-| Mode | What you get | When to use it |
-| --- | --- | --- |
-| **Transcript** | Timestamped caption segments and a coverage report. | Spoken tutorials, talks, and quick study notes. This is the default and fetches no video. |
-| **Visual** | Sampled frames with timestamps, plus speech evidence when available. | Slides, diagrams, on-screen code, and software walkthroughs. Codex opens the frames it cites. |
-| **Optional shot breakdown** | Cut times, storyboards, and first and last reference frames through REA Video. | Editing rhythms, examples, and shot-by-shot research. |
-| **Optional transcription** | Machine-generated captions from local Whisper, or from a browser tool for a local file. | Recordings without usable captions. Setup and model downloads require an explicit choice. |
+| Mode | What you get |
+| --- | --- |
+| **Transcript** | The default mode collects timestamped captions and a coverage report without downloading video. |
+| **Visual** | `--mode visual` adds sampled frames and a timestamp index. Use `--at` to inspect a particular moment. |
+| **Shot breakdown** | `--shot-breakdown` adds shot boundaries, a storyboard, and reference frames through the [optional shot workflow](docs/usage.md#optional-shot-breakdown). Add `--shot-ocr` when you need visible text. |
+| **Speech transcription** | [Optional local Whisper and browser workflows](docs/usage.md#optional-transcription) prepare machine-generated captions when usable captions are unavailable. Choose this explicitly and verify important quotes against the audio. |
 
-See the [usage guide](docs/usage.md) for visual mode, existing caption JSON, local transcription, and cache behavior.
+Evidence and generated notes are kept in `outputs/`, with caches in `work/`. A caption track can have gaps, and sampled frames cover selected moments. The [evidence guide](docs/usage.md#read-the-evidence-package) explains how to check both.
 
-## Shot breakdowns with optional OCR
+## Codex skills
 
-Add `--shot-breakdown` when you want shot timings and reference frames. Video
-Digest processes the accessible video locally and links `shot-breakdown/VIDEO.md`
-from the evidence package.
+| Skill | Use it for |
+| --- | --- |
+| [Video Digest](.agents/skills/video-digest/SKILL.md) | Study a recording, check claims against evidence, and write timestamped notes. |
+| [Apply Tutorial](.agents/skills/apply-tutorial/SKILL.md) | Turn reviewed notes into steps for a specific project, then check the result when you ask Codex to implement them. |
 
-**OCR is optional and off by default.** Add `--shot-ocr` to read burned-in
-captions or visible labels. Use timed captions or optional speech transcription
-for spoken words. Read the text in the frame at the cited timestamp, then compare
-it word for word with the OCR draft. Flag differences and quote the frame's
-wording. If the frame is unreadable, mark the draft unverified.
+Video Digest is a jdpappdev project released under the [MIT license](LICENSE).
 
-```powershell
-.\.venv\Scripts\python.exe .\scripts\digest.py 'C:\Videos\tutorial.mp4' --shot-breakdown
-.\.venv\Scripts\python.exe .\scripts\digest.py 'C:\Videos\tutorial.mp4' --shot-breakdown --shot-ocr
-```
-
-[Set up the optional REA Video workflow](docs/usage.md#optional-shot-breakdown).
-
-## The two Codex skills
-
-- [**Video Digest**](.agents/skills/video-digest/SKILL.md) turns evidence into summaries, practical steps, and timestamped notes. It reports how much material was available and which frames, if any, it actually inspected.
-- [**Apply Tutorial**](.agents/skills/apply-tutorial/SKILL.md) takes a reviewed digest and a target project. When you ask to implement it, Codex checks prerequisites, adapts the steps, and records how it verified the result. [See the implementation workflow](docs/usage.md#apply-a-tutorial).
-
-Generated evidence, media, and model files stay in local folders excluded from Git. Frame samples show selected moments and leave gaps between them. YouTube retrieval depends on the availability of public captions and media. [Coverage and troubleshooting](docs/usage.md#read-the-evidence-package).
-
-## Project links
-
-[Contributing](CONTRIBUTING.md) · [GitHub Actions](https://github.com/jdpappdev/Video-Digest/actions) · [Changelog](CHANGELOG.md) · [Security](SECURITY.md) · [Third-party notices](THIRD_PARTY_NOTICES.md)
+[Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md) · [Security](SECURITY.md) · [Third-party notices](THIRD_PARTY_NOTICES.md)
