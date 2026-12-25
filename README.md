@@ -65,6 +65,8 @@ Evidence and generated notes are kept in `outputs/`, with caches in `work/`. A c
 | [Video Digest](.agents/skills/video-digest/SKILL.md) | Study a recording, check claims against evidence, and write timestamped notes. |
 | [Apply Tutorial](.agents/skills/apply-tutorial/SKILL.md) | Turn reviewed notes into steps for a specific project, then check the result when you ask Codex to implement them. |
 
+For decisions or cross-project handoffs, the [evidence sheet](.agents/skills/video-digest/references/evidence-handoff.md) keeps spoken, visible, and independently checked evidence distinct.
+
 Video Digest is a jdpappdev project released under the [MIT license](LICENSE).
 
 [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md) · [Security](SECURITY.md) · [Third-party notices](THIRD_PARTY_NOTICES.md)

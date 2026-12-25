@@ -1,5 +1,7 @@
 # Third-party notices
 
+The optional evidence handoff sheet is an original adaptation of the user's local Source Weave and Agent Workflow Kit practices. It includes no additional third-party code or media.
+
 This project adapts ideas and code from:
 
 - [youtube-digest-skill](https://github.com/wjgoarxiv/youtube-digest-skill), MIT. Based on [revision e610ccd](https://github.com/wjgoarxiv/youtube-digest-skill/tree/e610ccdd1e36316eeeffb890237e5acead084dc9). Original notice in [licenses/TRANSCRIPT-LICENSE.txt](licenses/TRANSCRIPT-LICENSE.txt).
